@@ -73,22 +73,38 @@ thermalSphereParticles::thermalSphereParticles(
             objectFile::WRITE_NEVER),
         dynPointStruct(), 
         0.0),
-    radSumTemp_(
+    heatSourcePW_(
         objectFile(
-            "radSumTemp", 
+            "heatSourcePW",
             "",
             objectFile::READ_NEVER,
             objectFile::WRITE_NEVER),
-        dynPointStruct(), 
+        dynPointStruct(),
         0.0),
-    radNumPrt_(
+    heatSourcePFW_(
         objectFile(
-            "radNumPrt", 
+            "heatSourcePFW",
             "",
             objectFile::READ_NEVER,
             objectFile::WRITE_NEVER),
-        dynPointStruct(), 
-        static_cast<uint32>(0)),
+        dynPointStruct(),
+        0.0),
+    heatSourceRW_(
+        objectFile(
+            "heatSourceRW",
+            "",
+            objectFile::READ_NEVER,
+            objectFile::WRITE_NEVER),
+        dynPointStruct(),
+        0.0),
+    heatSourceRadPP_(
+        objectFile(
+            "heatSourceRadPP",
+            "",
+            objectFile::READ_NEVER,
+            objectFile::WRITE_NEVER),
+        dynPointStruct(),
+        0.0),
     emissivity_(
         objectFile(
             "emissivity", 
@@ -216,8 +232,7 @@ bool thermalSphereParticles::beforeIteration()
 
     zeroHeatSourceCondPP();
     zeroHeatSourcePFP();
-    zeroRadSumTemp();
-    zeroRadNumPrt();
+    zeroHeatSourceWall();
 
     return true;
 }
@@ -256,6 +271,22 @@ void thermalSphereParticles::iterateThermal()
         heatSourcePFP_.deviceViewAll(),
         temperatureRate_.deviceViewAll());
 
+    thermalSphereParticlesKernels::addWallHeatTransfer(
+        mask,
+        mass().deviceViewAll(),
+        Cp().deviceViewAll(),
+        heatSourcePW_.deviceViewAll(),
+        heatSourcePFW_.deviceViewAll(),
+        heatSourceRW_.deviceViewAll(),
+        temperatureRate_.deviceViewAll());
+
+    thermalSphereParticlesKernels::addRadiationHeatTransfer(
+        mask,
+        mass().deviceViewAll(),
+        Cp().deviceViewAll(),
+        heatSourceRadPP_.deviceViewAll(),
+        temperatureRate_.deviceViewAll());
+
     heatTransferTimer_.end();
 
     temperatureIntegrationTimer_.start();
@@ -284,9 +315,9 @@ bool thermalSphereParticles::insertParticles(
     realVector kappaV   ("fluidKappa");
     realVector alphaV   ("fluidAlpha");
 
-    // temperature, heatSourcePFP, radSumTemp, radNumPrt are not
-    // seeded here: all default correctly for newly inserted particles
-    // via their own field default value.
+    // temperature, heatSourcePFP and heatSourceRadPP are not seeded
+    // here: all default correctly for newly inserted particles via
+    // their own field default value.
 
     for (const auto& name : names)
     {

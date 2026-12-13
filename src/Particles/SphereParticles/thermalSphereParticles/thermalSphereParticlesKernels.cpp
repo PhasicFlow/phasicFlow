@@ -91,7 +91,7 @@ void calcFluidParticleHeatTransfer(
             { 
                 // --------------------------------------------------------- //
                 // Particle Energy Equation (Lumped Capacitance Model)
-                // Standalone tier: no CFD mesh, so no Q_conv/Q_rad term.
+                // Standalone tier: no CFD mesh, so no Q_conv term.
                 // m * Cp * dT/dt = Q_pp + Q_pfp
                 // --------------------------------------------------------- //
                 
@@ -113,8 +113,7 @@ void calcFluidParticleHeatTransfer(
     const deviceViewType1D<real>&   ms, 
     const deviceViewType1D<real>&   Cp, 
     const deviceViewType1D<real>&   T, 
-    const deviceViewType1D<real>&   Q_conv, 
-    const deviceViewType1D<real>&   Q_rad,
+    const deviceViewType1D<real>&   Q_conv,
     const deviceViewType1D<real>&   Q_pp,
     const deviceViewType1D<real>&   Q_pfp,
     deviceViewType1D<real>          TR)
@@ -131,7 +130,7 @@ void calcFluidParticleHeatTransfer(
                 // --------------------------------------------------------- //
                 // Particle Energy Equation (Lumped Capacitance Model)
                 // Fluid-coupled tier.
-                // m * Cp * dT/dt = Q_conv + Q_rad + Q_pp + Q_pfp
+                // m * Cp * dT/dt = Q_conv + Q_pp + Q_pfp
                 // --------------------------------------------------------- //
                 
                 // Thermal Inertia = Mass [kg] * Specific Heat Capacity 
@@ -139,12 +138,66 @@ void calcFluidParticleHeatTransfer(
                 // Protection against division by zero (Thermal Inertia Guard)
                 real thermalInertia = max(ms[i] * Cp[i], real(1e-12));
                 
-                TR[i] = (Q_conv[i] + Q_rad[i] + Q_pp[i] + Q_pfp[i]) / 
+                TR[i] = (Q_conv[i] + Q_pp[i] + Q_pfp[i]) /
                     thermalInertia;
             } 
         }); 
     
     Kokkos::fence(); 
+}
+
+void addWallHeatTransfer(
+    const pFlagTypeDevice&          m,
+    const deviceViewType1D<real>&   ms,
+    const deviceViewType1D<real>&   Cp,
+    const deviceViewType1D<real>&   Q_pw,
+    const deviceViewType1D<real>&   Q_pfw,
+    const deviceViewType1D<real>&   Q_rw,
+    deviceViewType1D<real>          TR)
+{
+    auto r = m.activeRange();
+
+    Kokkos::parallel_for(
+        "addWallHeatTransfer",
+        policy(r.start(), r.end()),
+        KOKKOS_LAMBDA(uint32 i)
+        {
+            if (m(i))
+            {
+                // Same thermal inertia guard as the kernels above
+                real thermalInertia = max(ms[i] * Cp[i], real(1e-12));
+
+                TR[i] += (Q_pw[i] + Q_pfw[i] + Q_rw[i]) / thermalInertia;
+            }
+        });
+
+    Kokkos::fence();
+}
+
+void addRadiationHeatTransfer(
+    const pFlagTypeDevice&          m,
+    const deviceViewType1D<real>&   ms,
+    const deviceViewType1D<real>&   Cp,
+    const deviceViewType1D<real>&   Q_rpp,
+    deviceViewType1D<real>          TR)
+{
+    auto r = m.activeRange();
+
+    Kokkos::parallel_for(
+        "addRadiationHeatTransfer",
+        policy(r.start(), r.end()),
+        KOKKOS_LAMBDA(uint32 i)
+        {
+            if (m(i))
+            {
+                // Same thermal inertia guard as the kernels above
+                real thermalInertia = max(ms[i] * Cp[i], real(1e-12));
+
+                TR[i] += Q_rpp[i] / thermalInertia;
+            }
+        });
+
+    Kokkos::fence();
 }
 
 void integrateTemperature(
@@ -164,9 +217,9 @@ void integrateTemperature(
             { 
                 // --------------------------------------------------------- //
                 // Explicit Euler Integration for particle temperature.
-                // Stability is naturally enhanced because Q_rad is 
-                // analytically linearized in the CFD solver, preventing 
-                // the stiff T^4 equation from causing numerical explosions.
+                // Stable while dt is far below the thermal time
+                // constant, m Cp over the conductance, of the fastest
+                // exchange of the particle.
                 // --------------------------------------------------------- //
                 
                 T[i] += TR[i] * dt; 

@@ -113,7 +113,8 @@ auto thermalIntPtr =
     (
         Control,
         sphParticles,
-        sphParticles.extendedDomain().domainBox()
+        sphParticles.extendedDomain().domainBox(),
+        &surfGeometry
     );
 
 auto& thermalInt = thermalIntPtr();

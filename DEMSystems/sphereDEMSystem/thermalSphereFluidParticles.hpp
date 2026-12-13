@@ -29,7 +29,7 @@ namespace pFlow
 
 /**
  * @brief Thermal sphere particles with fluid-momentum coupling and
- * CFD-exchanged data (heat sources, temperature, emissivity, ambient
+ * CFD-exchanged data (convective heat source, temperature, ambient
  * fluid properties). Does not inherit sphereFluidParticles: that
  * would create two independent dynPointStruct_ instances (see
  * thermalSphereParticles for the shared base). The mechanical
@@ -72,9 +72,6 @@ private:
         /// Convective heat source from the fluid phase [W].
         realPointField_D                heatSourceConv_;
 
-        /// Radiative heat source from neighbouring particles [W].
-        realPointField_D                heatSourceRad_;
-
         // --- Host mirrors: CPU-side exchange with the CFD solver ---
 
         /// Host mirror of temperature() (inherited).
@@ -82,12 +79,6 @@ private:
 
         /// Host mirror of heatSourceConv_.
         hostViewType1D<real>            heatSourceConvHost_;
-
-        /// Host mirror of heatSourceRad_.
-        hostViewType1D<real>            heatSourceRadHost_;
-
-        /// Host mirror of emissivity() (inherited).
-        hostViewType1D<real>            emissivityHost_;
 
         /// Host mirror of fluidKappa() (inherited).
         hostViewType1D<real>            fluidKappaHost_;
@@ -175,18 +166,6 @@ public:
         }
 
         inline
-        const realPointField_D& heatSourceRad() const
-        {
-            return heatSourceRad_;
-        }
-
-        inline
-        realPointField_D& heatSourceRad()
-        {
-            return heatSourceRad_;
-        }
-
-        inline
         auto& temperatureHost()
         {
             return temperatureHost_;
@@ -196,18 +175,6 @@ public:
         auto& heatSourceConvHost()
         {
             return heatSourceConvHost_;
-        }
-
-        inline
-        auto& heatSourceRadHost()
-        {
-            return heatSourceRadHost_;
-        }
-
-        inline
-        auto& emissivityHost()
-        {
-            return emissivityHost_;
         }
 
         inline
@@ -222,8 +189,7 @@ public:
             return fluidAlphaHost_;
         }
 
-        /// @brief Pushes heatSourceConvHost_/heatSourceRadHost_ to
-        /// their device fields.
+        /// @brief Pushes heatSourceConvHost_ to its device field.
         void heatSourcesHostUpdatedSync();
 
         /// @brief Pushes fluidKappaHost_/fluidAlphaHost_ to their
@@ -232,10 +198,6 @@ public:
 
         /// @brief Pulls temperature() to temperatureHost_.
         void temperatureHostUpdatedSync();
-
-        /// @brief Pulls emissivity() to emissivityHost_ (a material
-        /// constant -- only ever needs calling once).
-        void emissivityHostUpdatedSync();
 
 }; // thermalSphereFluidParticles
 

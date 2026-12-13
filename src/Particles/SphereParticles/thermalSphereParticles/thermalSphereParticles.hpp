@@ -30,9 +30,9 @@ namespace pFlow
 /**
  * @brief Standalone (no CFD mesh) thermal state and properties for
  * spherical particles: temperature, conduction (Q_pp), PFP (Q_pfp),
- * and radiation's neighbourhood sum. For a fluid-coupled particle set
- * that also has convective/radiative CFD sources and fluid-momentum
- * coupling, see thermalSphereFluidParticles.
+ * and the pairwise radiation between particles (Q_rpp). For a
+ * fluid-coupled particle set that also has the convective CFD source
+ * and fluid-momentum coupling, see thermalSphereFluidParticles.
  */
 class thermalSphereParticles
 :
@@ -71,17 +71,20 @@ private:
         /// Particle-fluid-particle sub-grid heat source, Q_pfp [W].
         realPointField_D                heatSourcePFP_;
 
-        /// Sum of neighbouring particle temperatures, used by the
-        /// linearised radiation model (CFD side) [K]. Written by
-        /// thermalRadiationMechanism via deviceViewAll(), which does
-        /// not own this field -- same ownership split as
-        /// heatSourceCondPP_ above. Zero-filled (default) when
-        /// radiation is disabled.
-        realPointField_D                radSumTemp_;
+        /// Particle-wall contact conduction, Q_pw [W].
+        realPointField_D                heatSourcePW_;
 
-        /// Number of radiating neighbours found for each particle [-].
-        /// See radSumTemp_ above.
-        uint32PointField_D              radNumPrt_;
+        /// Particle-fluid-wall conduction through the gas lens, Q_pfw [W].
+        realPointField_D                heatSourcePFW_;
+
+        /// Particle-wall radiation, Q_rw [W].
+        realPointField_D                heatSourceRW_;
+
+        /// Particle-particle radiation, Q_rpp [W]. Zeroed and rebuilt
+        /// by thermalRadiationMechanism on its update steps via
+        /// deviceViewAll(), and held in between, so beforeIteration()
+        /// does not zero it. Zero when radiation is disabled.
+        realPointField_D                heatSourceRadPP_;
 
         /// Particle surface emissivity [-].
         realPointField_D                emissivity_;
@@ -124,22 +127,16 @@ protected:
             heatSourcePFP_.fill(0.0);
         }
 
-        /// Zeroes radSumTemp_. Called from beforeIteration() --
-        /// thermalRadiationMechanism now accumulates into this field
-        /// via atomic_add, so it needs zeroing first, same as
-        /// heatSourceCondPP_ above.
-        void zeroRadSumTemp()
+        /// Zeroes the three particle-wall heat sources, which
+        /// thermalWallMechanism adds to.
+        void zeroHeatSourceWall()
         {
-            radSumTemp_.fill(0.0);
+            heatSourcePW_.fill(0.0);
+            heatSourcePFW_.fill(0.0);
+            heatSourceRW_.fill(0.0);
         }
 
-        /// Zeroes radNumPrt_. See zeroRadSumTemp() above.
-        void zeroRadNumPrt()
-        {
-            radNumPrt_.fill(0);
-        }
-
-        /// @brief Dispatches the standalone (no Q_conv/Q_rad)
+        /// @brief Dispatches the standalone (no Q_conv)
         /// heat-transfer kernel and temperature integration, after
         /// resetting temperatureRate_ to zero.
         void iterateThermal();
@@ -181,12 +178,12 @@ public:
         /// individual particle slots on the GPU.
         bool initializeThermalParticles();
 
-        /// @brief Zeroes heatSourceCondPP_/heatSourcePFP_/radSumTemp_/
-        /// radNumPrt_, then defers to sphereParticles::beforeIteration().
-        /// Zeroing happens here rather than in iterateThermal(), since
-        /// thermalInteraction accumulates into these fields (all via
-        /// atomic_add) between this call and iterate() -- zeroing any
-        /// later would erase that step's values before they are read.
+        /// @brief Zeroes heatSourceCondPP_/heatSourcePFP_, then defers
+        /// to sphereParticles::beforeIteration(). Zeroing happens here
+        /// rather than in iterateThermal(), since thermalInteraction
+        /// accumulates into these fields (both via atomic_add) between
+        /// this call and iterate() -- zeroing any later would erase
+        /// that step's values before they are read.
         bool beforeIteration() override;
 
         bool iterate() override;
@@ -251,27 +248,51 @@ public:
         }
 
         inline
-        const realPointField_D& radSumTemp() const
+        const realPointField_D& heatSourcePW() const
         {
-            return radSumTemp_;
+            return heatSourcePW_;
         }
 
         inline
-        realPointField_D& radSumTemp()
+        realPointField_D& heatSourcePW()
         {
-            return radSumTemp_;
+            return heatSourcePW_;
         }
 
         inline
-        const uint32PointField_D& radNumPrt() const
+        const realPointField_D& heatSourcePFW() const
         {
-            return radNumPrt_;
+            return heatSourcePFW_;
         }
 
         inline
-        uint32PointField_D& radNumPrt()
+        realPointField_D& heatSourcePFW()
         {
-            return radNumPrt_;
+            return heatSourcePFW_;
+        }
+
+        inline
+        const realPointField_D& heatSourceRW() const
+        {
+            return heatSourceRW_;
+        }
+
+        inline
+        realPointField_D& heatSourceRW()
+        {
+            return heatSourceRW_;
+        }
+
+        inline
+        const realPointField_D& heatSourceRadPP() const
+        {
+            return heatSourceRadPP_;
+        }
+
+        inline
+        realPointField_D& heatSourceRadPP()
+        {
+            return heatSourceRadPP_;
         }
 
         inline

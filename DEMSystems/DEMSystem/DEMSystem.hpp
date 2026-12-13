@@ -163,21 +163,16 @@ public:
 
         virtual bool iterate(real upToTime) = 0;
 
-        //--- thermal & radiation coupling interfaces --------------------------
+        //--- thermal coupling interfaces --------------------------------------
         // Default no-op / empty-span implementations: a plain
         // (non-thermal) DEM system never overrides these, so the CFD
         // coupling layer can call them unconditionally on any
         // DEMSystem and safely get "nothing to report" back.
 
         virtual span<real> temperature() { return span<real>(); }
-        virtual span<real> emissivity() { return span<real>(); }
-        virtual span<real> radSumTemp() { return span<real>(); }
-        virtual span<uint32> radNumPrt() { return span<uint32>(); }
 
         virtual span<real> parFluidHeatSourceConv() { return span<real>(); }
-        virtual span<real> parFluidHeatSourceRad() { return span<real>(); }
         virtual bool sendFluidHeatSourcesToDEM() { return false; }
-        virtual bool hasRadiation() const { return false; }
 
         virtual span<real> parFluidKappa() { return span<real>(); }
         virtual span<real> parFluidAlpha() { return span<real>(); }
@@ -201,7 +196,7 @@ public:
         }
 
         /**
-         * @brief Molar masses [kg/mol] of the gas species known to the DEM
+         * @brief Molar masses [kg/kmol] of the gas species known to the DEM
          *        kinetics, in the same order as gasSpeciesNames().
          *
          *        DEM and CFD each keep an independent copy of gas molar
@@ -218,6 +213,12 @@ public:
         }
 
         virtual bool sendGasConcentrationsToDEM() { return false; }
+
+        /// Gas-film coefficient k_c [m/s] of each particle, filled by the
+        /// CFD side before sendMassTransferCoeffToDEM().
+        virtual span<real> massTransferCoeff() { return span<real>(); }
+
+        virtual bool sendMassTransferCoeffToDEM() { return false; }
 
         static
         uniquePtr<DEMSystem> create(
