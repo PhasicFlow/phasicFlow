@@ -38,8 +38,6 @@ void thermalSphereFluidParticles::checkHostMemory()
     {
         resizeNoInit(temperatureHost_,    temperature().size());
         resizeNoInit(heatSourceConvHost_, heatSourceConv_.size());
-        resizeNoInit(heatSourceRadHost_,  heatSourceRad_.size());
-        resizeNoInit(emissivityHost_,     emissivity().size());
         resizeNoInit(fluidKappaHost_,     fluidKappa().size());
         resizeNoInit(fluidAlphaHost_,     fluidAlpha().size());
     }
@@ -78,23 +76,13 @@ thermalSphereFluidParticles::thermalSphereFluidParticles(
             objectFile::READ_NEVER,
             objectFile::WRITE_NEVER),
         dynPointStruct(), 
-        0.0),
-    heatSourceRad_(
-        objectFile(
-            "heatSourceRad", 
-            "",
-            objectFile::READ_NEVER,
-            objectFile::WRITE_NEVER),
-        dynPointStruct(), 
         0.0)
 {
     checkHostMemory();
 
-    // Initial sync so temperature/emissivity are valid immediately.
-    // temperature re-syncs every CFD exchange afterwards; emissivity
-    // never changes again, so this is its only sync.
+    // Initial sync so temperature is valid immediately; it re-syncs
+    // every CFD exchange afterwards.
     temperatureHostUpdatedSync();
-    emissivityHostUpdatedSync();
 }
 
 //---------------------------- public methods ---------------------------------
@@ -158,9 +146,24 @@ bool thermalSphereFluidParticles::iterate()
         Cp().deviceViewAll(),
         temperature().deviceViewAll(),
         heatSourceConv_.deviceViewAll(),
-        heatSourceRad_.deviceViewAll(),
         heatSourceCondPP().deviceViewAll(),
         heatSourcePFP().deviceViewAll(),
+        temperatureRate().deviceViewAll());
+
+    thermalSphereParticlesKernels::addWallHeatTransfer(
+        mask,
+        mass().deviceViewAll(),
+        Cp().deviceViewAll(),
+        heatSourcePW().deviceViewAll(),
+        heatSourcePFW().deviceViewAll(),
+        heatSourceRW().deviceViewAll(),
+        temperatureRate().deviceViewAll());
+
+    thermalSphereParticlesKernels::addRadiationHeatTransfer(
+        mask,
+        mass().deviceViewAll(),
+        Cp().deviceViewAll(),
+        heatSourceRadPP().deviceViewAll(),
         temperatureRate().deviceViewAll());
 
     heatTransferTimer().end();
@@ -202,15 +205,9 @@ void thermalSphereFluidParticles::heatSourcesHostUpdatedSync()
 {
     checkHostMemory();
 
-    bool sizeConv = 
-        (heatSourceConvHost_.size() == heatSourceConv_.deviceView().size());
-    bool sizeRad = 
-        (heatSourceRadHost_.size() == heatSourceRad_.deviceView().size());
-
-    if (sizeConv && sizeRad)
+    if (heatSourceConvHost_.size() == heatSourceConv_.deviceView().size())
     {
         Kokkos::deep_copy(heatSourceConv_.deviceView(), heatSourceConvHost_);
-        Kokkos::deep_copy(heatSourceRad_.deviceView(),  heatSourceRadHost_);
     }
 }
 
@@ -237,16 +234,6 @@ void thermalSphereFluidParticles::temperatureHostUpdatedSync()
     if (temperatureHost_.size() == temperature().deviceView().size())
     {
         Kokkos::deep_copy(temperatureHost_, temperature().deviceView());
-    }
-}
-
-void thermalSphereFluidParticles::emissivityHostUpdatedSync()
-{
-    checkHostMemory();
-
-    if (emissivityHost_.size() == emissivity().deviceView().size())
-    {
-        Kokkos::deep_copy(emissivityHost_, emissivity().deviceView());
     }
 }
 

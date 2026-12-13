@@ -28,7 +28,9 @@ namespace pFlow
 
 bool thermalSphereDEMSystem::loop()
 {
-    do 
+    // Runs the steps from the current time up to, but not including,
+    // the stop time of this call.
+    while (!Control().time().reachedStopAt())
     {
         // Particle injection
         if (!insertion_().insertParticles(
@@ -49,7 +51,7 @@ bool thermalSphereDEMSystem::loop()
         // Mechanical collisions
         interaction_->iterate();
 
-        // Q_pp, Q_pfp, Q_rad
+        // Q_pp, Q_pfp, Q_rpp and the wall paths
         if (thermalInteraction_) 
         {
             thermalInteraction_->iterate();
@@ -63,27 +65,10 @@ bool thermalSphereDEMSystem::loop()
         thermalParticles_->afterIteration();
         geometry_->afterIteration();
 
-    } while(Control()++);
+        Control()++;
+    }
 
     return true;
-}
-
-void thermalSphereDEMSystem::ensureRadiationHostMemory()
-{
-    // Sized to the particle count. radSumTemp_/radNumPrt_ now live as
-    // pointFields on thermalSphereParticles (always present, zero
-    // when radiation is disabled), so the device source for the
-    // deep_copy below is always valid -- no explicit zero-fill is
-    // needed here any more: every caller of this method immediately
-    // follows it with a fresh deep_copy from that always-correct
-    // source.
-    size_t newSize = thermalParticles_->temperature().size();
-
-    if (radSumTempHost_.extent(0) != newSize)
-    {
-        resizeNoInit(radSumTempHost_, newSize);
-        resizeNoInit(radNumPrtHost_,  newSize);
-    }
 }
 
 //----------------------------- constructors ----------------------------------
@@ -107,14 +92,16 @@ thermalSphereDEMSystem::thermalSphereDEMSystem(
     particles_.reset();
     spheres_.reset();
 
-    auto thermalProps = thermalProperty(
+    // A member, not a local: the shape created below keeps a const
+    // reference to it, which would dangle once this constructor returns.
+    thermalProps_ = makeUnique<thermalProperty>(
         propertyFile__,
         Control().caseSetup().path());
 
     auto* combinedShape = new thermalSphereShape(
         shapeFile__,
         &Control().caseSetup(),
-        thermalProps);
+        *thermalProps_);
     spheres_ = uniquePtr<sphereShape>(combinedShape);
 
     // thermalSphereFluidParticles' constructor already initializes
@@ -142,9 +129,8 @@ thermalSphereDEMSystem::thermalSphereDEMSystem(
     thermalInteraction_ = makeUnique<thermalInteraction>(
         Control(),
         *thermalParticles_,
-        thermalParticles_->extendedDomain().domainBox());
-
-    ensureRadiationHostMemory();
+        thermalParticles_->extendedDomain().domainBox(),
+        &Geometry());
 
     real minD, maxD;
     thermalParticles_->boundingSphereMinMax(minD, maxD);
@@ -252,7 +238,7 @@ bool thermalSphereDEMSystem::sendFluidTorqueToDEM()
     return true;
 }
 
-//--- thermal & radiation coupling interfaces --------------------------------
+//--- thermal coupling interfaces --------------------------------------------
 
 span<real> thermalSphereDEMSystem::temperature()
 {
@@ -260,47 +246,9 @@ span<real> thermalSphereDEMSystem::temperature()
     return span<real>(hVec.data(), hVec.size());
 }
 
-span<real> thermalSphereDEMSystem::emissivity()
-{
-    auto& hVec = thermalParticles_->emissivityHost();
-    return span<real>(hVec.data(), hVec.size());
-}
-
-span<real> thermalSphereDEMSystem::radSumTemp()
-{
-    // radSumTemp_ now lives as a pointField on thermalParticles_
-    // itself (always present, zero-filled when radiation is
-    // disabled) -- so this deep_copy is unconditional, no
-    // isRadiationEnabled() check needed any more.
-    ensureRadiationHostMemory();
-
-    Kokkos::deep_copy(
-        radSumTempHost_,
-        thermalParticles_->radSumTemp().deviceViewAll());
-
-    return span<real>(radSumTempHost_.data(), radSumTempHost_.size());
-}
-
-span<uint32> thermalSphereDEMSystem::radNumPrt()
-{
-    ensureRadiationHostMemory();
-
-    Kokkos::deep_copy(
-        radNumPrtHost_,
-        thermalParticles_->radNumPrt().deviceViewAll());
-
-    return span<uint32>(radNumPrtHost_.data(), radNumPrtHost_.size());
-}
-
 span<real> thermalSphereDEMSystem::parFluidHeatSourceConv()
 {
     auto& hVec = thermalParticles_->heatSourceConvHost();
-    return span<real>(hVec.data(), hVec.size());
-}
-
-span<real> thermalSphereDEMSystem::parFluidHeatSourceRad()
-{
-    auto& hVec = thermalParticles_->heatSourceRadHost();
     return span<real>(hVec.data(), hVec.size());
 }
 

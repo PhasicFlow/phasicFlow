@@ -88,10 +88,8 @@ int main(int argc, char* argv[])
     REPORT(0)
         << "\n[INFO] Standalone Thermal Mode Active.\n"
         << "  Q_pp   (contact conduction) : Computed via Kokkos kernel\n"
-        << "  Q_rad  (radiation)          : Neighbourhood sum computed "
-        << "if enabled, but has NO effect on temperature here -- actual "
-        << "flux is CFD-side only; use a coupled solver for radiation "
-        << "to matter\n"
+        << "  Q_rpp  (radiation)          : Pairwise exchange between "
+        << "particles (Johnson et al. 2021) if enabled\n"
         << "  Q_pfp  (fluid bridge)       : 0 by default; computed "
         << "against thermoPhysicalInteraction/fluidProperties (ambient "
         << "kappa/alpha) if that block is set\n"

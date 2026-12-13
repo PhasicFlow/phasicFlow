@@ -74,10 +74,10 @@ namespace thermalSphereParticlesKernels
     
     /**
      * @brief Evaluates the First Law of Thermodynamics for each particle,
-     * for the standalone (no CFD mesh) tier: no convective (Q_conv) or
-     * radiative (Q_rad) source, since neither exists without a fluid
-     * mesh to compute them from -- see the fluid-coupled overload below
-     * for the tier that has both.
+     * for the standalone (no CFD mesh) tier: no convective (Q_conv)
+     * source, since it does not exist without a fluid mesh to compute
+     * it from -- see the fluid-coupled overload below for the tier that
+     * has it.
      * 
      * @details 
      * Uses the Lumped Capacitance Model to calculate the temporal 
@@ -105,15 +105,14 @@ namespace thermalSphereParticlesKernels
 
     /**
      * @brief Evaluates the First Law of Thermodynamics for each particle,
-     * for the fluid-coupled tier: adds the convective (Q_conv) and
-     * radiative (Q_rad) sources gathered from the CFD mesh to the two
-     * sources also available in the standalone overload above.
+     * for the fluid-coupled tier: adds the convective source (Q_conv)
+     * gathered from the CFD mesh to the two sources also available in
+     * the standalone overload above.
      *
      * @details
-     * dT/dt = (Q_conv + Q_rad + Q_pp + Q_pfp) / (m * Cp)
+     * dT/dt = (Q_conv + Q_pp + Q_pfp) / (m * Cp)
      *
      * @param Q_conv Convective heat source array [W].
-     * @param Q_rad  Radiative heat source array [W].
      * (All other parameters as in the standalone overload above.)
      */
     void calcFluidParticleHeatTransfer(
@@ -123,11 +122,53 @@ namespace thermalSphereParticlesKernels
         const deviceViewType1D<real>&   Cp,
         const deviceViewType1D<real>&   temperature,
         const deviceViewType1D<real>&   Q_conv,
-        const deviceViewType1D<real>&   Q_rad,
         const deviceViewType1D<real>&   Q_pp,
         const deviceViewType1D<real>&   Q_pfp,
         deviceViewType1D<real>          temperatureRate);
     
+    /**
+     * @brief Adds the particle-wall heat sources to the rate of
+     * temperature change of each particle.
+     *
+     * @details
+     * dT/dt += (Q_pw + Q_pfw + Q_rw) / (m * Cp)
+     *
+     * Called after calcFluidParticleHeatTransfer, in both tiers.
+     *
+     * @param Q_pw            Particle-wall contact conduction [W].
+     * @param Q_pfw           Particle-fluid-wall conduction [W].
+     * @param Q_rw            Particle-wall radiation [W].
+     * @param temperatureRate [IN/OUT] Rate of temperature change.
+     */
+    void addWallHeatTransfer(
+        const pFlagTypeDevice&          mask,
+        const deviceViewType1D<real>&   mass,
+        const deviceViewType1D<real>&   Cp,
+        const deviceViewType1D<real>&   Q_pw,
+        const deviceViewType1D<real>&   Q_pfw,
+        const deviceViewType1D<real>&   Q_rw,
+        deviceViewType1D<real>          temperatureRate);
+
+    /**
+     * @brief Adds the particle-particle radiation to the rate of
+     * temperature change of each particle.
+     *
+     * @details
+     * dT/dt += Q_rpp / (m * Cp)
+     *
+     * Q_rpp is computed by thermalRadiationMechanism. Called after
+     * addWallHeatTransfer, in both tiers.
+     *
+     * @param Q_rpp           Particle-particle radiation [W].
+     * @param temperatureRate [IN/OUT] Rate of temperature change.
+     */
+    void addRadiationHeatTransfer(
+        const pFlagTypeDevice&          mask,
+        const deviceViewType1D<real>&   mass,
+        const deviceViewType1D<real>&   Cp,
+        const deviceViewType1D<real>&   Q_rpp,
+        deviceViewType1D<real>          temperatureRate);
+
     /**
      * @brief Marches the particle temperatures forward in time.
      * 

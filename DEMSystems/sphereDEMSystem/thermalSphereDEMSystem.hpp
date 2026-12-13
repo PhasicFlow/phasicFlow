@@ -50,6 +50,11 @@ protected:
 
     //- protected members
 
+        /// @brief Thermal material properties. The shape held in spheres_
+        /// keeps a const reference to this object for the whole run
+        /// (shape::property_), so it must outlive the constructor.
+        uniquePtr<thermalProperty>      thermalProps_ = nullptr;
+
         /// @brief Direct host-view access for thermal (+ fluid-coupled)
         /// particles. Used in place of the inherited particles_, which
         /// is left unused for this class (see class-level doc comment).
@@ -59,24 +64,9 @@ protected:
         /// radiation.
         uniquePtr<thermalInteraction>   thermalInteraction_ = nullptr;
 
-        /// @brief Host mirror of radiation's device data. Owned here,
-        /// not on thermalInteraction, since this class is the
-        /// CFD-coupling-only layer and host mirrors are only ever
-        /// needed for CFD exchange. The device-side computation stays
-        /// on thermalInteraction, since standalone mode needs it too.
-        hostViewType1D<real>            radSumTempHost_;
-
-        /// @brief Host mirror of radiation's neighbour-count data.
-        /// See radSumTempHost_ above.
-        hostViewType1D<uint32>          radNumPrtHost_;
-
     //- protected methods
 
         bool loop();
-
-        /// @brief Resizes radSumTempHost_/radNumPrtHost_ to the
-        /// current particle count. Safe to call every step.
-        void ensureRadiationHostMemory();
 
 public:
 
@@ -135,19 +125,11 @@ public:
 
         bool sendFluidTorqueToDEM() override;
 
-        //--- thermal & radiation coupling interfaces --------------------------
+        //--- thermal coupling interfaces --------------------------------------
 
         span<real> temperature() override;
         
-        span<real> emissivity() override;
-        
-        span<real> radSumTemp() override;
-        
-        span<uint32> radNumPrt() override;
-        
         span<real> parFluidHeatSourceConv() override;
-        
-        span<real> parFluidHeatSourceRad() override;
 
         bool sendFluidHeatSourcesToDEM() override;
 
@@ -156,14 +138,6 @@ public:
         span<real> parFluidAlpha() override;
         
         bool sendFluidPropertiesToDEM() override;
-
-        /// @brief True if radiation is active and enabled by the user.
-        inline
-        bool hasRadiation() const override
-        {
-            return thermalInteraction_ != nullptr &&
-                   thermalInteraction_->isRadiationEnabled();
-        }
 
 }; // thermalSphereDEMSystem
 
