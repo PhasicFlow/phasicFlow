@@ -243,8 +243,8 @@ public:
 
 		history.overlap_t_ += Vt*dt;
 
-		real mi = 3*Pi/4*pow(Ri,static_cast<real>(3))*rho_[propId_i];
-		real mj = 3*Pi/4*pow(Rj,static_cast<real>(3))*rho_[propId_j];
+		real mi = 4*Pi/3*pow(Ri,static_cast<real>(3))*rho_[propId_i];
+		real mj = 4*Pi/3*pow(Rj,static_cast<real>(3))*rho_[propId_j];
 		real Reff = 1/(1/Ri + 1/Rj);
 
 		real K_hertz = 4.0/3.0*prop.Yeff_*sqrt(Reff);
@@ -263,7 +263,7 @@ public:
 		
 		real Kn = static_cast<real>(4.0/3.0) * prop.Yeff_ * sqrt(Reff*ovrlp_n);
 
-		real ethan_  = -2.0*log(en)*sqrt(Kn)/
+		real ethan_  = -2.2664*log(en)/
 			sqrt(pow(log(en),2)+ pow(Pi,2));
 
 		FCn = ( - Kn*ovrlp_n - 

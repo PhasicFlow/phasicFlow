@@ -88,7 +88,7 @@ struct ppInteractionFunctor
 		real Ri = 0.5*diam_[i];
 		real Rj = 0.5*diam_[j];
 
-		real cGFi = coarseGrainFactor_[j];
+		real cGFi = coarseGrainFactor_[i];
 		real cGFj = coarseGrainFactor_[j];
 
 		realx3 xi = pos_[i];

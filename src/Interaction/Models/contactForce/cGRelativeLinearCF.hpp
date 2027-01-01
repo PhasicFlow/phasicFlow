@@ -255,8 +255,8 @@ public:
 
 		history.overlap_t_ += Vt*dt;
 
-		real mi = 3*Pi/4*pow(Ri,3)*rho_[propId_i];
-		real mj = 3*Pi/4*pow(Rj,3)*rho_[propId_j];
+		real mi = 4*Pi/3*pow(Ri,3)*rho_[propId_i];
+		real mj = 4*Pi/3*pow(Rj,3)*rho_[propId_j];
 
 		real sqrt_meff = sqrt((mi*mj)/(mi+mj));
 		
@@ -302,7 +302,7 @@ public:
 				if constexpr (limited)
 				{
 					FCt *= (ft_fric/ft);
-                	history.overlap_t_ = - (FCt/prop.kt_);
+                	history.overlap_t_ = - (FCt/(f_*prop.kt_));
 				}
 				else
 				{

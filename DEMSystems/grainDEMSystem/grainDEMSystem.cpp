@@ -24,7 +24,7 @@ Licence:
 bool pFlow::grainDEMSystem::loop()
 {
 
-	do 
+	while( !Control().time().reachedStopAt() )
 	{
 		//
 		if(! insertion_().insertParticles( 
@@ -54,7 +54,8 @@ bool pFlow::grainDEMSystem::loop()
 		
 		geometry_->afterIteration();
 
-	}while(Control()++);
+		Control()++;
+	}
 
 	return true;
 }
